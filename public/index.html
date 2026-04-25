@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Мой Вайб Чат</title>
+    <style>
+        body { font-family: Arial; margin: 0; padding: 20px; background: #eef2f5; display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; }
+        .header { display: flex; gap: 10px; margin-bottom: 20px; }
+        input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 16px; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        button:hover { background: #0056b3; }
+        #chat-box { flex-grow: 1; background: white; border-radius: 10px; padding: 20px; overflow-y: auto; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .msg { margin-bottom: 10px; padding: 10px; background: #f1f0f0; border-radius: 8px; width: fit-content; }
+        .msg strong { color: #007bff; }
+        .input-area { display: flex; gap: 10px; }
+        #m { flex-grow: 1; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <input id="username" placeholder="Твое имя" />
+        <input id="room" placeholder="Название комнаты" value="general" />
+        <button onclick="joinRoom()">Войти в комнату</button>
+    </div>
+
+    <div id="chat-box"></div>
+
+    <div class="input-area">
+        <input id="m" placeholder="Напиши сообщение..." onkeypress="handleEnter(event)" />
+        <button onclick="sendMessage()">Отправить</button>
+    </div>
+
+    <!-- Подключаем магию Socket.io -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let currentRoom = 'general';
+
+        function joinRoom() {
+            currentRoom = document.getElementById('room').value || 'general';
+            document.getElementById('chat-box').innerHTML = ''; // Очищаем экран
+            socket.emit('join room', currentRoom);
+            addMessage('Система', `Вы вошли в комнату: ${currentRoom}`);
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('m');
+            const user = document.getElementById('username').value || 'Аноним';
+            if (input.value.trim() !== '') {
+                socket.emit('chat message', { room: currentRoom, user: user, text: input.value });
+                input.value = ''; // Очищаем поле ввода
+            }
+        }
+
+        function handleEnter(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+
+        function addMessage(user, text) {
+            const box = document.getElementById('chat-box');
+            box.innerHTML += `<div class="msg"><strong>${user}:</strong> ${text}</div>`;
+            box.scrollTo(0, box.scrollHeight); // Прокрутка вниз
+        }
+
+        // Слушаем входящие сообщения
+        socket.on('chat history', (messages) => {
+            messages.forEach(msg => addMessage(msg.user, msg.text));
+        });
+
+        socket.on('chat message', (msg) => {
+            addMessage(msg.user, msg.text);
+        });
+
+        // Заходим в общую комнату при запуске
+        setTimeout(joinRoom, 500); 
+    </script>
+</body>
+</html>
