@@ -4,30 +4,65 @@
     <meta charset="utf-8">
     <title>Мой Вайб Чат</title>
     <style>
-        body { font-family: Arial; margin: 0; padding: 20px; background: #eef2f5; display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; }
-        .header { display: flex; gap: 10px; margin-bottom: 20px; }
-        input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 16px; }
-        button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
-        button:hover { background: #0056b3; }
-        #chat-box { flex-grow: 1; background: white; border-radius: 10px; padding: 20px; overflow-y: auto; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        .msg { margin-bottom: 10px; padding: 10px; background: #f1f0f0; border-radius: 8px; width: fit-content; }
-        .msg strong { color: #007bff; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background: #eef2f5; display: flex; height: 100vh; box-sizing: border-box; }
+        
+        /* Боковая панель с комнатами */
+        .sidebar { width: 250px; background: #2c3e50; color: white; display: flex; flex-direction: column; padding: 20px; }
+        .sidebar h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid #34495e; padding-bottom: 10px; }
+        #room-list { flex-grow: 1; overflow-y: auto; margin-bottom: 20px; }
+        .room-item { padding: 10px; background: #34495e; margin-bottom: 5px; border-radius: 5px; cursor: pointer; transition: 0.2s; }
+        .room-item:hover { background: #3d566e; }
+        .room-item.active { background: #3498db; font-weight: bold; }
+        .new-room-form { display: flex; flex-direction: column; gap: 10px; }
+        .new-room-form input { padding: 8px; border: none; border-radius: 4px; }
+        .new-room-form button { padding: 8px; background: #2ecc71; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        .new-room-form button:hover { background: #27ae60; }
+
+        /* Основная часть чата */
+        .main-chat { flex-grow: 1; display: flex; flex-direction: column; padding: 20px; }
+        .header { display: flex; gap: 10px; margin-bottom: 20px; background: white; padding: 15px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); align-items: center; }
+        .header input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 16px; flex-grow: 1; max-width: 200px;}
+        .room-title { font-size: 1.5rem; color: #2c3e50; margin-left: 20px; font-weight: bold;}
+        
+        #chat-box { flex-grow: 1; background: white; border-radius: 10px; padding: 20px; overflow-y: auto; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: flex; flex-direction: column; }
+        .msg { margin-bottom: 10px; padding: 10px 15px; background: #f1f0f0; border-radius: 15px; max-width: 70%; width: fit-content; line-height: 1.4; }
+        .msg strong { color: #3498db; display: block; font-size: 0.85rem; margin-bottom: 3px; }
+        
         .input-area { display: flex; gap: 10px; }
-        #m { flex-grow: 1; }
+        #m { flex-grow: 1; padding: 15px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+        .input-area button { padding: 10px 30px; background: #3498db; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold;}
+        .input-area button:hover { background: #2980b9; }
     </style>
 </head>
 <body>
-    <div class="header">
-        <input id="username" placeholder="Твое имя" />
-        <input id="room" placeholder="Название комнаты" value="general" />
-        <button onclick="joinRoom()">Войти в комнату</button>
+
+    <!-- Боковая панель -->
+    <div class="sidebar">
+        <h2>Комнаты</h2>
+        <div id="room-list">
+            <!-- Сюда добавятся комнаты из базы -->
+        </div>
+        
+        <div class="new-room-form">
+            <input id="new-room-input" placeholder="Имя новой комнаты..." />
+            <button onclick="createNewRoom()">Создать и войти</button>
+        </div>
     </div>
 
-    <div id="chat-box"></div>
+    <!-- Основной чат -->
+    <div class="main-chat">
+        <div class="header">
+            <span>Твое имя:</span>
+            <input id="username" placeholder="Введи имя..." />
+            <div class="room-title">Сейчас в комнате: <span id="current-room-name">general</span></div>
+        </div>
 
-    <div class="input-area">
-        <input id="m" placeholder="Напиши сообщение..." onkeypress="handleEnter(event)" />
-        <button onclick="sendMessage()">Отправить</button>
+        <div id="chat-box"></div>
+
+        <div class="input-area">
+            <input id="m" placeholder="Напиши сообщение..." onkeypress="handleEnter(event)" autocomplete="off" />
+            <button onclick="sendMessage()">Отправить</button>
+        </div>
     </div>
 
     <!-- Подключаем магию Socket.io -->
@@ -36,19 +71,38 @@
         const socket = io();
         let currentRoom = 'general';
 
-        function joinRoom() {
-            currentRoom = document.getElementById('room').value || 'general';
+        // Функция смены комнаты
+        function changeRoom(roomName) {
+            currentRoom = roomName;
+            document.getElementById('current-room-name').innerText = roomName;
             document.getElementById('chat-box').innerHTML = ''; // Очищаем экран
             socket.emit('join room', currentRoom);
-            addMessage('Система', `Вы вошли в комнату: ${currentRoom}`);
+            
+            // Обновляем визуал (какая кнопка активна)
+            document.querySelectorAll('.room-item').forEach(el => el.classList.remove('active'));
+            const activeItem = Array.from(document.querySelectorAll('.room-item')).find(el => el.innerText === roomName);
+            if (activeItem) activeItem.classList.add('active');
         }
 
+        // Создание новой комнаты
+        function createNewRoom() {
+            const input = document.getElementById('new-room-input');
+            const newRoom = input.value.trim().toLowerCase();
+            if (newRoom) {
+                changeRoom(newRoom);
+                input.value = '';
+                // Отправляем системное сообщение, чтобы комната появилась в базе данных у всех
+                socket.emit('chat message', { room: newRoom, user: 'Система', text: 'Комната создана!' });
+            }
+        }
+
+        // Отправка сообщений
         function sendMessage() {
             const input = document.getElementById('m');
             const user = document.getElementById('username').value || 'Аноним';
             if (input.value.trim() !== '') {
                 socket.emit('chat message', { room: currentRoom, user: user, text: input.value });
-                input.value = ''; // Очищаем поле ввода
+                input.value = ''; 
             }
         }
 
@@ -58,21 +112,34 @@
 
         function addMessage(user, text) {
             const box = document.getElementById('chat-box');
-            box.innerHTML += `<div class="msg"><strong>${user}:</strong> ${text}</div>`;
-            box.scrollTo(0, box.scrollHeight); // Прокрутка вниз
+            box.innerHTML += `<div class="msg"><strong>${user}</strong> ${text}</div>`;
+            box.scrollTo(0, box.scrollHeight);
         }
 
-        // Слушаем входящие сообщения
+        // --- СОБЫТИЯ ОТ СЕРВЕРА ---
+
+        // Загрузка истории
         socket.on('chat history', (messages) => {
             messages.forEach(msg => addMessage(msg.user, msg.text));
         });
 
+        // Новое сообщение
         socket.on('chat message', (msg) => {
             addMessage(msg.user, msg.text);
         });
 
-        // Заходим в общую комнату при запуске
-        setTimeout(joinRoom, 500); 
+        // Обновление списка комнат
+        socket.on('room list', (rooms) => {
+            const list = document.getElementById('room-list');
+            list.innerHTML = '';
+            rooms.forEach(room => {
+                const isActive = room === currentRoom ? 'active' : '';
+                list.innerHTML += `<div class="room-item ${isActive}" onclick="changeRoom('${room}')">${room}</div>`;
+            });
+        });
+
+        // Заходим в general при запуске
+        setTimeout(() => changeRoom('general'), 300); 
     </script>
 </body>
 </html>
